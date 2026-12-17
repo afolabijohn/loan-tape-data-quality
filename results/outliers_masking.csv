@@ -1,0 +1,6 @@
+method,recall x0.5 (1.4% of loans),recall x1 (2.8% of loans),recall x3 (8.4% of loans),precision x0.5 (1.4% of loans),precision x1 (2.8% of loans),precision x3 (8.4% of loans)
+global_z_raw,20.9%,19.4%,13.7%,86.4%,99.6%,100.0%
+global_z_log,47.1%,35.4%,21.6%,100.0%,100.0%,100.0%
+global_robust_log,54.3%,52.8%,51.3%,98.4%,99.3%,100.0%
+segment_z_log,54.9%,47.9%,28.8%,89.5%,98.7%,100.0%
+segment_robust_log,64.1%,63.9%,62.4%,87.4%,93.7%,98.8%

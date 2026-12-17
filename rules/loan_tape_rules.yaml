@@ -1,0 +1,214 @@
+# Data quality rules for a UK mortgage loan tape.
+#
+# Each rule describes what a FAILING row looks like, so the catalogue reads
+# like a checklist an analyst could agree with a client.
+#   severity: critical  -> the tape should not be used until fixed
+#             warning   -> needs review before analysis
+#             info      -> worth knowing, not an error
+#   where:  SQL condition that is true for failing rows (table: tape)
+#   query:  full SQL returning row_id for failing rows (for checks that
+#           need more than one row at a time, such as duplicates)
+# Parameters in {braces} come from the params block.
+
+params:
+  snapshot_date: "2026-10-31"
+  valid_regions: ["London", "South East", "East of England", "South West", "West Midlands",
+                  "East Midlands", "North West", "Yorkshire and the Humber", "North East",
+                  "Wales", "Scotland"]
+  valid_epc: ["A", "B", "C", "D", "E", "F", "G"]
+  min_rate_pct: 0.5
+  max_rate_pct: 15
+  max_ltv: 1.25
+  stale_after_months: 24
+  maturity_tolerance_days: 31
+  robust_z_threshold: 3.5
+  amortisation_tolerance: 0.02
+  # W08 band. UK mortgage rates since 2009 have run from roughly 1% (best fixes,
+  # 2021) to roughly 9% (SVRs, 2023): real-world bounds, not read from synth.py.
+  rate_history_floor_pct: 1.0
+  rate_history_cap_pct: 9.0
+  # Overpayment allowance on the low side, % of balance per year. Chosen (7.5) by the
+  # rule in run_evaluation.py on clean drifted tapes only, no error labels.
+  overpay_allowance_pct_per_year: 7.5
+
+rules:
+  # ---------- completeness ----------
+  - id: C01
+    name: Loan number present
+    dimension: completeness
+    severity: critical
+    where: loan_number IS NULL OR trim(loan_number) = ''
+    explain: Every loan needs an identifier, otherwise it cannot be sampled, reconciled or traced.
+
+  - id: C02
+    name: Current balance present
+    dimension: completeness
+    severity: critical
+    where: current_balance IS NULL
+    explain: The current balance drives every valuation, so a blank is a blocking issue.
+
+  - id: I01
+    name: EPC rating present
+    dimension: completeness
+    severity: info
+    where: epc_rating IS NULL
+    explain: EPC is often genuinely unavailable for older properties; reported for awareness.
+
+  # ---------- uniqueness ----------
+  - id: C03
+    name: Loan number is unique
+    dimension: uniqueness
+    severity: critical
+    query: |
+      SELECT row_id FROM tape
+      WHERE loan_number IN (
+        SELECT loan_number FROM tape WHERE loan_number IS NOT NULL
+        GROUP BY loan_number HAVING count(*) > 1)
+      AND row_id NOT IN (SELECT row_id FROM ({exact_duplicates}))
+      AND row_id NOT IN (SELECT first_id FROM ({duplicate_groups}))
+    explain: Two different records share the same loan number.
+
+  - id: C04
+    name: No exact duplicate records
+    dimension: uniqueness
+    severity: critical
+    query: "{exact_duplicates}"
+    explain: This record is an exact copy of an earlier one and would double count the loan.
+
+  # ---------- validity ----------
+  - id: C05
+    name: Balance is not negative
+    dimension: validity
+    severity: critical
+    where: current_balance < 0
+    explain: A negative outstanding balance is almost always a sign error.
+
+  - id: W01
+    name: Interest rate in a plausible range
+    dimension: validity
+    severity: warning
+    where: interest_rate_pct < {min_rate_pct} OR interest_rate_pct > {max_rate_pct}
+    explain: Rates outside the range usually mean a unit problem, for example 0.0425 stored instead of 4.25.
+
+  - id: W02
+    name: EPC rating is a valid band
+    dimension: validity
+    severity: warning
+    where: epc_rating IS NOT NULL AND epc_rating NOT IN {valid_epc}
+    explain: EPC bands run from A to G.
+
+  - id: W03
+    name: Region is a recognised value
+    dimension: validity
+    severity: warning
+    where: region IS NULL OR region NOT IN {valid_regions}
+    explain: Unrecognised regions break regional reporting; often a spelling variant.
+
+  # ---------- consistency (cross-field) ----------
+  - id: C06
+    name: Maturity after origination
+    dimension: consistency
+    severity: critical
+    where: maturity_date <= origination_date
+    explain: A loan cannot mature before it starts; the dates are probably swapped.
+
+  - id: C07
+    name: Origination not in the future
+    dimension: consistency
+    severity: critical
+    where: origination_date > DATE '{snapshot_date}'
+    explain: The loan starts after the date of the tape.
+
+  - id: W04
+    name: Maturity matches origination plus term
+    dimension: consistency
+    severity: warning
+    where: abs(date_diff('day', origination_date + to_months(original_term_months), maturity_date)) > {maturity_tolerance_days}
+    explain: The stated term and the dates disagree, so one of them is wrong.
+
+  - id: W05
+    name: Balance not above original advance
+    dimension: consistency
+    severity: warning
+    where: current_balance > original_balance * 1.001
+    explain: Outstanding balance is higher than the amount lent, which suggests a keying error or capitalised arrears to investigate.
+
+  - id: W06
+    name: Repayment balance has been updated
+    dimension: timeliness
+    severity: warning
+    where: |
+      repayment_type = 'Repayment'
+      AND date_diff('month', origination_date, DATE '{snapshot_date}') >= {stale_after_months}
+      AND current_balance = original_balance
+    explain: A repayment loan that is two or more years old should have paid down; an unchanged balance suggests stale data.
+
+  - id: W07
+    name: Loan to value is plausible
+    dimension: consistency
+    severity: warning
+    where: property_value > 0 AND current_balance / property_value > {max_ltv}
+    explain: Balance far above the property value is unusual and worth checking.
+
+  - id: W08
+    name: Balance is possible given the loan's terms
+    dimension: accuracy
+    severity: warning
+    query: |
+      WITH t AS (
+        SELECT row_id, repayment_type, original_balance AS p, current_balance AS b,
+               original_term_months AS n,
+               date_diff('month', origination_date, DATE '{snapshot_date}') AS m,
+               coalesce(months_in_arrears, 0) AS arrears,
+               {rate_history_floor_pct} / 1200.0 AS r_lo,
+               {rate_history_cap_pct} / 1200.0 AS r_hi
+        FROM tape
+        WHERE current_balance IS NOT NULL AND original_balance > 0
+          AND original_term_months > 0 AND origination_date <= DATE '{snapshot_date}'),
+      k AS (
+        SELECT *, least(m, n) AS k_due, greatest(least(m - arrears, n), 0) AS k_paid FROM t),
+      band AS (
+        SELECT row_id, b,
+          CASE WHEN repayment_type = 'Interest Only' THEN p
+               ELSE p * (pow(1 + r_lo, n) - pow(1 + r_lo, k_due)) / (pow(1 + r_lo, n) - 1) END
+            * pow(1 - {overpay_allowance_pct_per_year} / 100.0, m / 12.0) AS low,
+          CASE WHEN repayment_type = 'Interest Only' THEN p
+               ELSE p * (pow(1 + r_hi, n) - pow(1 + r_hi, k_paid)) / (pow(1 + r_hi, n) - 1) END AS high
+        FROM k)
+      SELECT row_id FROM band
+      WHERE high > 1000 AND (b < low * (1 - {amortisation_tolerance}) OR b > high * (1 + {amortisation_tolerance}))
+    explain: The balance is outside the range any realistic rate history could produce. The tape only shows today's rate, so the check works out the balance had the loan always been at the lowest plausible rate (allowing for overpayments) and at the highest (allowing for missed payments), and flags balances outside both. Much too low or too high usually means a units error, a wrong field or a balance from another loan.
+
+  # ---------- statistical anomalies ----------
+  - id: A01
+    name: Property value is not an outlier within its segment
+    dimension: accuracy
+    severity: warning
+    query: |
+      WITH logged AS (
+        SELECT row_id, region, property_type, ln(property_value) AS v FROM tape WHERE property_value > 0),
+      med AS (
+        SELECT region, property_type, median(v) AS m FROM logged GROUP BY ALL),
+      mad AS (
+        SELECT l.region, l.property_type, median(abs(l.v - m.m)) AS d
+        FROM logged l JOIN med m USING (region, property_type) GROUP BY ALL)
+      SELECT l.row_id FROM logged l
+      JOIN med USING (region, property_type) JOIN mad USING (region, property_type)
+      WHERE d > 0 AND abs(0.6745 * (l.v - med.m) / d) > {robust_z_threshold}
+    explain: Value is extreme compared with similar properties in the same region, using a robust (median based) score on the log scale.
+
+macros:
+  exact_duplicates: |
+    SELECT row_id FROM (
+      SELECT row_id, row_number() OVER (
+        PARTITION BY loan_number, region, property_type, property_value, original_balance,
+                     current_balance, interest_rate_pct, repayment_type, origination_date,
+                     original_term_months, maturity_date, epc_rating, months_in_arrears
+        ORDER BY row_id) AS k
+      FROM tape) WHERE k > 1
+  duplicate_groups: |
+    SELECT min(row_id) AS first_id FROM tape WHERE loan_number IS NOT NULL
+    GROUP BY loan_number, region, property_type, property_value, original_balance,
+             current_balance, interest_rate_pct, repayment_type, origination_date,
+             original_term_months, maturity_date, epc_rating, months_in_arrears
+    HAVING count(*) > 1

@@ -1,0 +1,10 @@
+private_data/
+mappings/
+outputs/
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv/
+*.xlsx
+!rules/*.xlsx
+results_dev/

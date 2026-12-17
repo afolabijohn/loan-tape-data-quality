@@ -1,0 +1,8 @@
+error type,errors,v1,"v2, legacy W08","v2, band W08",v2 without W08,"rules that fired, band (share of errors)",prediction (written before first run)
+arrears_longer_than_loan,250,7.2%,61.2%,0.4%,0.0%,W08 0%,Nothing: no rule looks at arrears
+balance_from_another_loan,250,6.0%,98.4%,68.4%,31.2%,"W08 68%, W05 31%, W07 7%",W08 catches most; W05 and W07 catch some
+balance_in_thousands,250,5.2%,100.0%,100.0%,0.4%,"W08 100%, A01 0%",W08 catches nearly all
+balance_one_year_stale,250,5.6%,86.4%,12.0%,0.4%,"W08 12%, A01 0%",W08 catches some; drift is near the 2% tolerance on long loans
+original_balance_is_property_value,250,11.2%,100.0%,29.2%,0.0%,W08 29%,W08 catches most
+origination_day_month_swapped,250,7.6%,95.2%,88.0%,88.0%,"W04 88%, W08 4%",W04 catches when the shift is over 31 days (March onwards); February missed
+repayment_type_flipped,250,6.0%,100.0%,24.4%,6.0%,"W08 24%, W06 6%",W08 catches most; young loans have barely paid down so are missed

@@ -1,0 +1,16 @@
+error type,errors,v1,"v2, legacy W08","v2, band W08",v2 without W08,"rules that fired, band (share of errors)"
+balance_above_original,200,6.0%,100.0%,100.0%,100.0%,"W05 100%, W08 100%"
+current_balance_extra_zero,150,90.7%,100.0%,100.0%,100.0%,"W05 100%, W08 100%, W07 97%"
+duplicate_loan_number,300,6.0%,100.0%,100.0%,100.0%,C03 100%
+duplicate_row,200,100.0%,100.0%,100.0%,100.0%,C04 100%
+future_origination,100,4.0%,100.0%,100.0%,100.0%,C07 100%
+invalid_epc,150,0.7%,100.0%,100.0%,100.0%,W02 100%
+invalid_region,150,6.7%,100.0%,100.0%,100.0%,"W03 100%, A01 2%"
+maturity_before_origination,150,4.0%,100.0%,100.0%,100.0%,"C06 100%, C07 100%, W04 100%"
+maturity_term_mismatch,200,6.0%,100.0%,100.0%,100.0%,"W04 100%, A01 0%"
+missing_current_balance,200,100.0%,100.0%,100.0%,100.0%,C02 100%
+missing_loan_number,200,100.0%,100.0%,100.0%,100.0%,C01 100%
+negative_balance,100,14.0%,100.0%,100.0%,100.0%,"C05 100%, W08 100%"
+property_value_extra_zero,150,99.3%,100.0%,100.0%,100.0%,A01 100%
+rate_stored_as_decimal,200,100.0%,100.0%,100.0%,100.0%,W01 100%
+stale_balance,300,5.0%,100.0%,100.0%,100.0%,"W06 100%, W08 99%"

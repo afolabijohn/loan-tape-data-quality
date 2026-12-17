@@ -1,0 +1,8 @@
+error type,errors,v1,"v2, legacy W08","v2, band W08",v2 without W08,"rules that fired, band (share of errors)",prediction (written before first run)
+balance_doubled,250,19.6%,99.6%,94.0%,82.4%,"W08 94%, W05 82%, W07 20%","Nearly all: W05 for young loans, band W08 (above the high edge) for older ones"
+balance_is_monthly_payment,250,5.2%,100.0%,100.0%,0.4%,"W08 100%, A01 0%",Band W08 catches nearly all: far below any plausible balance
+balance_straight_line,250,4.0%,100.0%,0.0%,0.0%,none,Almost none: the gap is smaller than the 7.5% a year overpayment allowance
+maturity_extended_term_unchanged,250,6.0%,100.0%,100.0%,100.0%,"W04 100%, W08 2%",W04 catches all (shift of 2 years or more)
+near_duplicate_loan_number,200,8.0%,60.0%,2.0%,0.0%,W08 2%,Nothing: C03 and C04 compare loan numbers exactly
+original_balance_in_thousands,250,8.0%,100.0%,100.0%,100.0%,"W05 100%, A01 0%","W05 catches all; W08 skips them (expected balance under £1,000)"
+rate_is_tracker_margin,250,36.4%,89.2%,2.4%,0.0%,W08 2%,Nothing (band ignores the stated rate; margins sit above W01's 0.5% floor)

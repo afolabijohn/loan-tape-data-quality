@@ -1,0 +1,6 @@
+error type,errors,v1,"v2, legacy W08","v2, band W08",v2 without W08,"rules that fired, band (share of errors)"
+balance_off_by_8pct,300,6.7%,100.0%,14.3%,11.0%,"W08 14%, W05 11%"
+origination_shifted_one_year,200,8.0%,84.0%,5.0%,0.0%,W08 5%
+property_type_mislabelled,300,5.3%,1.7%,1.7%,1.7%,A01 2%
+rates_swapped_between_loans,294,6.8%,48.3%,0.3%,0.3%,A01 0%
+term_typo_30_for_300,200,100.0%,100.0%,100.0%,100.0%,"W04 100%, W08 4%"

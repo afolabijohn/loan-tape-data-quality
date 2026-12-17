@@ -1,0 +1,8 @@
+error_type,global_z_raw,global_z_log,global_robust_log,segment_z_log,segment_robust_log
+value_digits_transposed,0.0,0.0,0.0,0.15,0.33
+value_extra_zero,0.815,0.28,0.88,0.63,1.0
+value_from_another_loan,0.0,0.0,0.0,0.025,0.105
+value_in_thousands,0.0,1.0,1.0,0.98,1.0
+value_missing_zero,0.0,0.195,0.815,0.645,1.0
+value_placeholder,0.54,1.0,1.0,0.905,1.0
+value_stale_original,0.0,0.0,0.0,0.02,0.04

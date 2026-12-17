@@ -1,0 +1,18 @@
+rule_id,rule,severity,flags,rate
+C01,Loan number present,critical,0,0.0
+C02,Current balance present,critical,0,0.0
+I01,EPC rating present,info,1988,0.03976
+C03,Loan number is unique,critical,0,0.0
+C04,No exact duplicate records,critical,0,0.0
+C05,Balance is not negative,critical,0,0.0
+W01,Interest rate in a plausible range,warning,0,0.0
+W02,EPC rating is a valid band,warning,0,0.0
+W03,Region is a recognised value,warning,0,0.0
+C06,Maturity after origination,critical,0,0.0
+C07,Origination not in the future,critical,0,0.0
+W04,Maturity matches origination plus term,warning,0,0.0
+W05,Balance not above original advance,warning,0,0.0
+W06,Repayment balance has been updated,warning,0,0.0
+W07,Loan to value is plausible,warning,0,0.0
+A01,Property value is not an outlier within its segment,warning,77,0.00154
+W08,Balance is possible given the loan's terms,warning,965,0.0193

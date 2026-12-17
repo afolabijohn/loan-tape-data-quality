@@ -1,0 +1,33 @@
+# The original W08 (amortisation on TODAY's rate), kept only so run_evaluation.py
+# can compare it with the band version. Not part of the live catalogue: on tapes
+# with realistic rate history it flagged 60% of clean loans.
+params:
+  snapshot_date: "2026-10-31"
+  min_rate_pct: 0.5
+  max_rate_pct: 15
+  amortisation_tolerance: 0.02
+
+rules:
+  - id: W08
+    name: Balance agrees with the loan's own terms
+    dimension: accuracy
+    severity: warning
+    query: |
+      WITH t AS (
+        SELECT row_id, repayment_type, original_balance, current_balance,
+               interest_rate_pct / 1200.0 AS r,
+               original_term_months AS n,
+               least(date_diff('month', origination_date, DATE '{snapshot_date}'), original_term_months) AS k
+        FROM tape
+        WHERE current_balance IS NOT NULL AND original_balance > 0
+          AND interest_rate_pct BETWEEN {min_rate_pct} AND {max_rate_pct}
+          AND original_term_months > 0 AND origination_date <= DATE '{snapshot_date}'),
+      e AS (
+        SELECT row_id, current_balance,
+          CASE WHEN repayment_type = 'Interest Only' THEN original_balance
+               ELSE original_balance * (pow(1 + r, n) - pow(1 + r, k)) / (pow(1 + r, n) - 1) END AS expected
+        FROM t)
+      SELECT row_id FROM e
+      WHERE expected > 1000 AND abs(current_balance - expected) / expected > {amortisation_tolerance}
+    explain: Recomputes the expected balance from the original advance, rate, term and months elapsed. A large gap means the balance, rate, dates or term are wrong. Real loans drift because of overpayments and rate changes, so the tolerance should be tuned on real data.
+

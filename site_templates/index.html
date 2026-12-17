@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>John Afolabi Oluwafisayo</title>
+<meta name="description" content="Data projects by John Afolabi Oluwafisayo, each one explained in plain English.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band yellow"><div class="in">
+  <p><strong>John Afolabi Oluwafisayo</strong></p>
+  <h1>I make complicated data easy to understand</h1>
+  <p class="lead">Each project here starts with a question anyone might ask, answers it in a sentence, and then shows how I got there and what the answer can’t tell you.</p>
+</div></header>
+<main>
+<section class="band"><div class="in two">
+  <div>
+    <h2>How do you spot a typo in a house price?</h2>
+    <p class="lead">Compare each home with similar homes in its own region, not with the whole country.</p>
+    <p>Lenders keep mortgage details in huge spreadsheets, and one missing zero can hide among thousands of rows. I built a checker that finds mistakes like that, then tested it against the method I used in my MSc dissertation.</p>
+    <p><a class="go" href="loan-checker.html">See how it works</a></p>
+    <p class="note">Python, DuckDB, Streamlit. All loans are made up.</p>
+  </div>
+  <figure style="margin:0">
+    <h3>The old method mostly “caught” London being expensive</h3>
+    <p class="note">False alarms by region, from 50,000 made-up loans with no mistakes in them</p>
+    <div class="regions">
+{{region_bars}}
+    </div>
+  </figure>
+</div></section>
+<section class="band rule"><div class="in">
+  <h2>Planned next</h2>
+  <ul class="plain">
+    <li><strong>What does a 1% rate rise do to a monthly mortgage payment?</strong></li>
+    <li><strong>Where in the UK have homes become less affordable?</strong></li>
+    <li><strong>How long will I really wait for NHS treatment, and does it depend on where I live?</strong></li>
+  </ul>
+</div></section>
+</main>
+</body>
+</html>
