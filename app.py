@@ -1,6 +1,7 @@
 """Streamlit front end: upload a tape, confirm the mapping, review the results.
 
-    streamlit run app.py
+    streamlit run app.py                            # demo mode: nothing is saved
+    LOANDQ_SAVE_MAPPINGS=1 streamlit run app.py     # on your own computer: save client mappings
 
 A thin layer over loandq.pipeline.check_tape, the same function the CLI uses,
 so the app and run_check.py always agree. This file only decides how things
@@ -8,6 +9,7 @@ are shown and how a person confirms the column mapping.
 """
 from __future__ import annotations
 
+import os
 from datetime import date
 from pathlib import Path
 
@@ -23,6 +25,10 @@ from loandq.report import flagged_rows
 from loandq.synth import generate_clean_tape, inject_errors, ledger_totals, to_client_format
 
 MAPPINGS_DIR = Path("mappings")
+# Off unless switched on. A hosted copy is shared by every visitor, so a mapping saved
+# under a client name would show that client's column names to the next person who
+# typed the same name. With it off, the app never reads or writes MAPPINGS_DIR.
+SAVE_MAPPINGS = os.environ.get("LOANDQ_SAVE_MAPPINGS") == "1"
 NOT_MAPPED = "(not mapped)"
 SEVERITIES = ["critical", "warning", "info"]
 
@@ -40,7 +46,9 @@ def demo_tape() -> tuple[pd.DataFrame, dict]:
     return raw, ledger_totals(clean)
 
 
-@st.cache_data(show_spinner=False)
+# Parsed uploads are cached so reruns are fast, but only briefly and only a few at a
+# time: on a shared server nobody's file should linger in memory.
+@st.cache_data(show_spinner=False, ttl="1h", max_entries=5)
 def read_upload(data: bytes, name: str) -> pd.DataFrame:
     import io
     return read_tape(io.BytesIO(data), name=name).drop(columns="row_id", errors="ignore")
@@ -52,7 +60,7 @@ def reset_results() -> None:
 
 
 def mapping_table(raw: pd.DataFrame, client: str) -> pd.DataFrame:
-    saved = load_saved(client, MAPPINGS_DIR) if valid_client(client) else {}
+    saved = load_saved(client, MAPPINGS_DIR) if SAVE_MAPPINGS and valid_client(client) else {}
     rows = []
     for s in suggest_mapping(list(raw.columns), saved=saved):
         sample = raw[s["source"]].dropna().astype(str)
@@ -94,7 +102,8 @@ with st.sidebar:
     st.header("Settings")
     client = st.text_input("Client name", value="demo",
                            help="The confirmed column mapping is saved under this name, "
-                                "so the next file from the same client maps automatically.")
+                                "so the next file from the same client maps automatically."
+                           if SAVE_MAPPINGS else "Used in the report's file name.")
     if not valid_client(client):
         st.error("Use only letters, digits, '-' and '_'.")
     snapshot = st.date_input("Tape as-at date", value=date.fromisoformat(default_snapshot()),
@@ -109,6 +118,10 @@ with st.sidebar:
 
 # 1. load
 st.subheader("1. Load a tape")
+if not SAVE_MAPPINGS:
+    st.warning("Please don't upload real client or personal data. Uploaded files are kept in memory for "
+               "at most an hour and never written to disk, but they do pass through the server hosting this app. For real tapes, "
+               "run the app on your own computer.", title="This is a public demo", icon=":material/shield:")
 c1, c2 = st.columns([2, 1], vertical_alignment="bottom")
 upload = c1.file_uploader("Loan tape", type=["csv", "xlsx"], label_visibility="collapsed")
 if c2.button("Try the demo tape", width="stretch"):
@@ -188,11 +201,14 @@ if missing:
         msg += " " + "; ".join(f"{c} {OPTIONAL_COLUMNS[c]}" for c in missing if c in OPTIONAL_COLUMNS) + "."
     st.info(msg)
 
-c1, c2 = st.columns(2)
-if c1.button(f"Save this mapping for '{client}'", disabled=bool(problems) or not mapping,
-             width="stretch"):
-    save_confirmed(client, mapping, MAPPINGS_DIR)
-    st.toast(f"Saved: the next file from {client} will map automatically.")
+if SAVE_MAPPINGS:
+    c1, c2 = st.columns(2)
+    if c1.button(f"Save this mapping for '{client}'", disabled=bool(problems) or not mapping,
+                 width="stretch"):
+        save_confirmed(client, mapping, MAPPINGS_DIR)
+        st.toast(f"Saved: the next file from {client} will map automatically.")
+else:
+    c2 = st.container()
 
 # 3. run
 signature = (st.session_state["source_name"], client, str(snapshot), str(ledger), tuple(sorted(mapping.items())))

@@ -49,6 +49,8 @@ Then open the app and choose the demo tape, or upload your own CSV or Excel file
 .venv/bin/streamlit run app.py
 ```
 
+By default the app saves nothing, because a hosted copy is shared by every visitor. To let it remember each client's column mapping on your own computer, start it with `LOANDQ_SAVE_MAPPINGS=1 .venv/bin/streamlit run app.py`.
+
 Or use the command line, which writes an Excel report to `outputs/`:
 
 ```bash

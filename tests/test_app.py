@@ -43,7 +43,22 @@ def test_demo_run_matches_the_shared_pipeline(app):
     assert _metric(at, "Not run") == str(len(direct.not_run))
 
 
-def test_saved_mapping_maps_everything_and_runs_every_rule(app, tmp_path):
+def test_demo_mode_never_reads_or_writes_saved_mappings(app, tmp_path):
+    # Saving is off unless LOANDQ_SAVE_MAPPINGS=1, so a hosted copy never shows one
+    # visitor's column names to another.
+    (tmp_path / "mappings").mkdir()
+    (tmp_path / "mappings" / "demo.json").write_text(json.dumps({v: k for k, v in CLIENT_HEADERS.items()}))
+    at = app.run()
+    assert at.warning[0].proto.title == "This is a public demo"
+    _click(at, "Try the demo tape")
+    assert not any("saved mapping" in s.value for s in at.success)  # the saved file was ignored
+    assert not any(b.label.startswith("Save this mapping") for b in at.button)
+    _click(at, "Run the checks")
+    assert [f.name for f in (tmp_path / "mappings").iterdir()] == ["demo.json"]
+
+
+def test_saved_mapping_maps_everything_and_runs_every_rule(app, tmp_path, monkeypatch):
+    monkeypatch.setenv("LOANDQ_SAVE_MAPPINGS", "1")
     (tmp_path / "mappings").mkdir()
     (tmp_path / "mappings" / "demo.json").write_text(json.dumps({v: k for k, v in CLIENT_HEADERS.items()}))
     at = app.run()
