@@ -21,9 +21,23 @@ def test_headline_numbers():
 
 def test_rail_numbers():
     n = build_site.rail_numbers()
-    assert (n["rail_defects_hit"], n["rail_defects"], n["rail_runs"]) == ("289", "299", "30")
-    assert (n["rail_weak"], n["rail_worst"]) == ("3", "67%")
-    assert "96%" in n["rail_bars"] and "60%" in n["rail_bars"]
+    assert (n["rail_near"], n["rail_hmm"], n["rail_total_runs"], n["rail_layouts"]) == ("45%", "79%", "120", "4")
+    assert (n["rail_worst"], n["rail_worst_layout"]) == ("5%", "Derby")
+    assert (n["defects_hmm"], n["defects_near"], n["defects_total"]) == ("81%", "47%", "1,198")
+    assert "96%" in n["layout_bars"] and "60%" in n["layout_bars"]  # synthetic network, for comparison
+
+
+def test_rail_animation_scores_match_the_study():
+    import json
+    import pandas as pd
+    runs = pd.read_csv(build_site.RAIL_JUNCTIONS)
+    for r in json.loads(build_site.RAIL_EXPLAINER.read_text())["runs"]:
+        row = runs[(runs.junction == r["layout"]) & (runs.seed == r["seed"]) & (runs.noise_m == r["noise"])]
+        for key, method in [("hmm", build_site.HMM), ("near", build_site.NEAR)]:
+            study = row[row.method == method].correct_track_rate.iloc[0]
+            assert abs(study - r["rate"][key]) < 1e-3
+            marks = [m[2] for m in r[key] if m]
+            assert abs(sum(marks) / len(marks) - study) < 1e-3  # the page's running score ends here
 
 
 def test_try_it_limits_agree_with_the_real_method():

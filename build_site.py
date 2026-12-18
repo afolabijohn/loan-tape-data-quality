@@ -11,6 +11,8 @@ The output folder is called docs/ because GitHub Pages can serve it directly.
 """
 from __future__ import annotations
 
+import hashlib
+import html
 import json
 import re
 from pathlib import Path
@@ -23,11 +25,17 @@ from loandq.synth import generate_clean_tape
 
 ROOT = Path(__file__).parent
 RESULTS, TEMPLATES, OUT = ROOT / "results", ROOT / "site_templates", ROOT / "docs"
-# Copied from the rail-defect-localisation repository, where `python benchmark.py --runs 30`
-# writes results/benchmark_runs.csv. Copy it again whenever that benchmark changes.
-RAIL = ROOT / "site_data" / "rail_benchmark_runs.csv"
-RAIL_METHODS = {"Nearest track": "Nearest track", "HMM (Viterbi)": "Track layout model"}
-PAGES = ["index.html", "loan-checker.html", "style.css"]
+# Copied from the rail-defect-localisation repository's results/ folder, written there by
+# benchmark.py (synthetic network), junction_study.py (real track) and export_explainer.py.
+# Copy them again whenever those change.
+SITE_DATA = ROOT / "site_data"
+RAIL = SITE_DATA / "rail_benchmark_runs.csv"
+RAIL_JUNCTIONS = SITE_DATA / "rail_junction_runs.csv"
+RAIL_PREDICTIONS = SITE_DATA / "rail_junction_predictions.csv"
+RAIL_EXPLAINER = SITE_DATA / "rail_explainer.json"
+NEAR, HMM = "Nearest track", "HMM (Viterbi)"
+RAIL_MAIN_NOISE = 8.0
+PAGES = ["index.html", "loan-checker.html", "rail.html", "style.css"]
 OLD, NEW = "global_z_raw", "segment_robust_log"  # v1 (dissertation) and rule A01
 CHART_SEED = 1  # the one tape drawn in the chart; headline numbers pool all ten
 
@@ -107,20 +115,89 @@ def region_bars() -> str:
                      for k, v in rows)
 
 
+def pair_bars(rows: list[tuple[str, float, float]]) -> str:
+    """One row per item: a grey bar for nearest-track snapping, a coloured one for the layout model."""
+    out = []
+    for name, near, hmm in rows:
+        bars = "".join(f'<div class="bar {cls}"><span class="who">{label}</span><span class="track">'
+                       f'<i style="width:{v * 100:.1f}%"></i></span><b>{whole_pct(v)}</b></div>'
+                       for v, cls, label in [(near, "old", "Nearest"), (hmm, "new", "Layout")])
+        out.append(f'<div class="kind"><div><strong>{name}</strong></div><div>{bars}</div></div>')
+    return "\n".join(out)
+
+
 def rail_numbers() -> dict[str, str]:
-    """Homepage figures for the rail project, from its 30 benchmark runs."""
-    d = pd.read_csv(RAIL)
-    hmm = d[d.method == "HMM (Viterbi)"]
-    weak = int((hmm.correct_track_rate < 0.9).sum())
-    rate = d.groupby("method").correct_track_rate.mean()
-    bars = "\n".join(
-        f'<div class="bar {"new" if m == "HMM (Viterbi)" else "old"}"><span class="who">{label}</span>'
-        f'<span class="track"><i style="width:{rate[m] * 100:.1f}%"></i></span><b>{whole_pct(rate[m])}</b></div>'
-        for m, label in RAIL_METHODS.items())
+    """Rail figures for the homepage and the rail page, from the real track study
+    (and the synthetic benchmark for comparison)."""
+    j = pd.read_csv(RAIL_JUNCTIONS)
+    main = j[j.noise_m == RAIL_MAIN_NOISE]
+    rate = main.groupby("method").correct_track_rate.mean()
+    by_layout = main.pivot_table(index="junction", columns="method", values="correct_track_rate", aggfunc="mean")
+    by_layout = by_layout.sort_values(HMM, ascending=False)
+    if not (by_layout[HMM] > by_layout[NEAR]).all():
+        raise ValueError("The rail page says the layout model was ahead at every station; that is no longer true")
+    by_noise = j.pivot_table(index="noise_m", columns="method", values="correct_track_rate", aggfunc="mean")
+    if not (by_noise[HMM].is_monotonic_decreasing and by_noise[NEAR].is_monotonic_decreasing):
+        raise ValueError("The rail page says both methods get worse with noisier GPS; that is no longer true")
+    syn = pd.read_csv(RAIL).groupby("method").correct_track_rate.mean()
+    defects = main.groupby("method")[["defect_hits", "defect_total"]].sum()
+    hmm_runs = main[main.method == HMM]
+    hard = hmm_runs.loc[hmm_runs.correct_track_rate.idxmin()]
+    homepage_bars = "\n".join(
+        f'<div class="bar {cls}"><span class="who">{label}</span><span class="track">'
+        f'<i style="width:{rate[m] * 100:.1f}%"></i></span><b>{whole_pct(rate[m])}</b></div>'
+        for m, cls, label in [(NEAR, "old", "Nearest track"), (HMM, "new", "Track layout model")])
+    n_layouts, per_layout = j.junction.nunique(), j.seed.nunique()
     return {
-        "rail_bars": bars, "rail_runs": str(len(hmm)),
-        "rail_defects_hit": str(hmm.defect_hits.sum()), "rail_defects": str(hmm.defect_total.sum()),
-        "rail_weak": str(weak), "rail_worst": whole_pct(hmm.correct_track_rate.min()),
+        "rail_near": whole_pct(rate[NEAR]), "rail_hmm": whole_pct(rate[HMM]),
+        "rail_bars": homepage_bars, "rail_layouts": str(n_layouts), "rail_runs": str(per_layout),
+        "rail_total_runs": str(len(hmm_runs)), "main_noise": f"{RAIL_MAIN_NOISE:g}",
+        "rail_worst": whole_pct(hard.correct_track_rate), "rail_worst_layout": hard.junction,
+        "layout_bars": pair_bars([(k, r[NEAR], r[HMM]) for k, r in by_layout.iterrows()]
+                                 + [("Test network (made up)", syn[NEAR], syn[HMM])]),
+        "noise_bars": pair_bars([(f"GPS {k:g} m off", r[NEAR], r[HMM]) for k, r in by_noise.iterrows()]),
+        "defects_hmm": whole_pct(defects.loc[HMM, "defect_hits"] / defects.loc[HMM, "defect_total"]),
+        "defects_near": whole_pct(defects.loc[NEAR, "defect_hits"] / defects.loc[NEAR, "defect_total"]),
+        "defects_total": f"{defects.loc[HMM, 'defect_total']:,}",
+    }
+
+
+RAIL_PLAIN = {  # the prediction keys in rail_junction_predictions.csv, in plain English
+    "hmm_beats_nearest": "The layout model would beat nearest-track snapping at every station.",
+    "smaller_gain": "Its lead would be smaller than on my made-up test network.",
+    "noise": "As GPS got worse, nearest-track snapping would fall off faster.",
+    "defects": "It would put at least 90% of defects on the right track.",
+}
+
+
+def rail_predictions() -> str:
+    p = pd.read_csv(RAIL_PREDICTIONS)
+    if set(p.key) != set(RAIL_PLAIN):
+        raise ValueError("RAIL_PLAIN does not match the predictions in site_data/")
+    return "\n".join(f'    <li><strong>{RAIL_PLAIN[r.key]}</strong> {"Held" if r.held else "Did not hold"}: '
+                      f'{html.escape(r.evidence.replace("HMM", "layout model").replace(" layouts", " stations"))}.</li>' for r in p.itertuples())
+
+
+def rail_page() -> dict[str, str]:
+    n = rail_numbers()
+    data = json.loads(RAIL_EXPLAINER.read_text())
+    j = pd.read_csv(RAIL_JUNCTIONS)
+    data["total"] = int(len(j[(j.noise_m == RAIL_MAIN_NOISE) & (j.method == HMM)]))
+    data["perLayout"] = int(j.seed.nunique())
+    shown = next(r["layout"] for r in data["runs"] if r["kind"] == "typical")
+    return n | {
+        "shown_layout": shown,
+        "lead": f"Follow the shape of the railway. On real track around {n['rail_layouts']} UK stations, a model that "
+                f"knows the layout put {n['rail_hmm']} of GPS positions on the right track. Snapping each one to the "
+                f"nearest track managed {n['rail_near']}.",
+        "layouts_title": "The layout model was ahead at every station",
+        "noise_title": "Both get worse as GPS gets worse",
+        "runs": n["rail_runs"],
+        "predictions": rail_predictions(),
+        "hard_sentence": f"In the hardest of the {n['rail_total_runs']} runs, at {n['rail_worst_layout']}, it put only "
+                         f"{n['rail_worst']} of positions on the right track.",
+        # "</" inside a script tag would end it early; JSON allows the escaped form.
+        "explainer_json": json.dumps(data, separators=(",", ":")).replace("</", "<\\/"),
     }
 
 
@@ -153,9 +230,11 @@ def render() -> dict[str, str]:
     data = chart_data()
     if data["oldLow"] >= 0:
         raise ValueError("The page says the old method's lower limit is below £0; that is no longer true")
-    values = numbers() | rail_numbers() | {
+    values = numbers() | rail_page() | {
         "error_bars": error_bars(), "region_bars": region_bars(),
         "chart_json": json.dumps(data, separators=(",", ":")),
+        # Changes whenever the stylesheet does, so browsers don't keep an old copy.
+        "css_version": hashlib.sha256((TEMPLATES / "style.css").read_bytes()).hexdigest()[:8],
         "old_high": f"£{round(data['oldHigh'], -4):,}",
     }
 

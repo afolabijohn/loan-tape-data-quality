@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>John Afolabi Oluwafisayo</title>
 <meta name="description" content="Data projects by John Afolabi Oluwafisayo, each one explained in plain English.">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=8c43b4eb">
 </head>
 <body>
 <header class="band yellow"><div class="in">
@@ -39,17 +39,17 @@
   <div>
     <h2>Which track is the rail defect on?</h2>
     <p class="lead">Use the shape of the railway. A train can’t jump to the next line without a crossover, so its path has to make sense.</p>
-    <p>Inspection trains find cracks in the rail, but GPS is only accurate to several metres and parallel tracks are 4.5 m apart. Snapping each GPS point to the nearest track is often wrong. A model that follows the track layout placed 289 of 299 simulated defects on the right line.</p>
-    <p>It isn’t perfect: in 3 of 30 runs it followed the wrong line for a whole section, getting only 67% of positions right. GPS alone can’t tell the two lines apart there.</p>
-    <p><a class="go" href="https://github.com/afolabijohn/rail-defect-localisation">See the code</a></p>
-    <p class="note">Python, NetworkX, Shapely, OpenStreetMap. Train runs are simulated.</p>
+    <p>Inspection trains find cracks in the rail, but GPS is only accurate to several metres, and parallel tracks are closer than that. I tested two ways of placing each GPS reading on real track around 4 UK stations: snapping it to the nearest track, and a model that follows the track layout.</p>
+    <p>The layout model was right far more often, but not always: in its hardest run it got only 5% of positions right.</p>
+    <p><a class="go" href="rail.html">See how it works</a></p>
+    <p class="note">Python, NetworkX, Shapely, OpenStreetMap. Track is real; train runs and GPS are simulated.</p>
   </div>
   <figure style="margin:0">
     <h3>Following the layout keeps the train on the right line</h3>
-    <p class="note">Share of GPS positions placed on the correct track, average of 30 simulated runs</p>
+    <p class="note">Share of GPS positions placed on the correct track, 120 simulated runs on real track, GPS about 8 m off</p>
     <div class="regions">
-<div class="bar old"><span class="who">Nearest track</span><span class="track"><i style="width:59.7%"></i></span><b>60%</b></div>
-<div class="bar new"><span class="who">Track layout model</span><span class="track"><i style="width:96.1%"></i></span><b>96%</b></div>
+<div class="bar old"><span class="who">Nearest track</span><span class="track"><i style="width:45.3%"></i></span><b>45%</b></div>
+<div class="bar new"><span class="who">Track layout model</span><span class="track"><i style="width:79.4%"></i></span><b>79%</b></div>
     </div>
   </figure>
 </div></section>
