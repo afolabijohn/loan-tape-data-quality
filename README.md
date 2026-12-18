@@ -2,7 +2,7 @@
 
 **Can you trust this spreadsheet of 5,000 mortgages?**
 
-**[Read the plain-English explanation, with an interactive chart](https://afolabijohn.github.io/loan-tape-data-quality/loan-checker.html)**
+**[Read the plain-English explanation, with an interactive chart](https://afolabijohn.github.io/loan-checker.html)**
 
 A *loan tape* is a spreadsheet listing every loan in a portfolio. Advisers and investors use it to decide what the portfolio is worth, so a missing zero or a duplicated loan can cost real money. This tool checks a tape against 17 rules, explains every problem in plain English and writes an Excel report.
 
@@ -123,10 +123,11 @@ The first version finds the most mistakes, but about 19 in every 20 of its flags
 ```bash
 .venv/bin/python run_evaluation.py
 .venv/bin/python run_outlier_study.py
+.venv/bin/python export_explainer.py
 .venv/bin/python -m pytest -q
 ```
 
-The first two rewrite `results/`. The tests check the code, and that the figures in this README and on the portfolio pages match those results.
+These rewrite `results/`. The tests check the code, that the figures in this README match those results, and that the data saved for the interactive chart flags exactly what the real method flags.
 
 ## Project layout
 
@@ -137,7 +138,8 @@ The first two rewrite `results/`. The tests check the code, and that the figures
 | `rules/` | The rules, plus the first balance check kept for comparison |
 | `run_evaluation.py`, `run_outlier_study.py` | Produce every number quoted here |
 | `results/` | Their saved output |
-| `build_site.py`, `site_templates/`, `docs/` | A plain-English page about this project |
+| `export_explainer.py` | Data for the interactive chart on the [portfolio page](https://github.com/afolabijohn/afolabijohn.github.io) |
+| `docs/` | Redirects from this project's old page addresses |
 | `tests/` | Automated tests |
 
 ## What I'd do next
