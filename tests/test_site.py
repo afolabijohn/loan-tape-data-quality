@@ -19,6 +19,13 @@ def test_headline_numbers():
     assert (n["balance_old_fp"], n["balance_new_fp"]) == ("60.5%", "2%")
 
 
+def test_rail_numbers():
+    n = build_site.rail_numbers()
+    assert (n["rail_defects_hit"], n["rail_defects"], n["rail_runs"]) == ("289", "299", "30")
+    assert (n["rail_weak"], n["rail_worst"]) == ("3", "67%")
+    assert "96%" in n["rail_bars"] and "60%" in n["rail_bars"]
+
+
 def test_try_it_limits_agree_with_the_real_method():
     # The page's accept/flag limits must flag exactly the homes the Python code flags.
     data = build_site.chart_data()

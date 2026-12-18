@@ -23,6 +23,10 @@ from loandq.synth import generate_clean_tape
 
 ROOT = Path(__file__).parent
 RESULTS, TEMPLATES, OUT = ROOT / "results", ROOT / "site_templates", ROOT / "docs"
+# Copied from the rail-defect-localisation repository, where `python benchmark.py --runs 30`
+# writes results/benchmark_runs.csv. Copy it again whenever that benchmark changes.
+RAIL = ROOT / "site_data" / "rail_benchmark_runs.csv"
+RAIL_METHODS = {"Nearest track": "Nearest track", "HMM (Viterbi)": "Track layout model"}
 PAGES = ["index.html", "loan-checker.html", "style.css"]
 OLD, NEW = "global_z_raw", "segment_robust_log"  # v1 (dissertation) and rule A01
 CHART_SEED = 1  # the one tape drawn in the chart; headline numbers pool all ten
@@ -103,6 +107,23 @@ def region_bars() -> str:
                      for k, v in rows)
 
 
+def rail_numbers() -> dict[str, str]:
+    """Homepage figures for the rail project, from its 30 benchmark runs."""
+    d = pd.read_csv(RAIL)
+    hmm = d[d.method == "HMM (Viterbi)"]
+    weak = int((hmm.correct_track_rate < 0.9).sum())
+    rate = d.groupby("method").correct_track_rate.mean()
+    bars = "\n".join(
+        f'<div class="bar {"new" if m == "HMM (Viterbi)" else "old"}"><span class="who">{label}</span>'
+        f'<span class="track"><i style="width:{rate[m] * 100:.1f}%"></i></span><b>{whole_pct(rate[m])}</b></div>'
+        for m, label in RAIL_METHODS.items())
+    return {
+        "rail_bars": bars, "rail_runs": str(len(hmm)),
+        "rail_defects_hit": str(hmm.defect_hits.sum()), "rail_defects": str(hmm.defect_total.sum()),
+        "rail_weak": str(weak), "rail_worst": whole_pct(hmm.correct_track_rate.min()),
+    }
+
+
 def chart_data() -> dict:
     """One clean tape plus the cut-offs both methods derive from it."""
     t = generate_clean_tape(5000, seed=CHART_SEED)
@@ -132,7 +153,7 @@ def render() -> dict[str, str]:
     data = chart_data()
     if data["oldLow"] >= 0:
         raise ValueError("The page says the old method's lower limit is below £0; that is no longer true")
-    values = numbers() | {
+    values = numbers() | rail_numbers() | {
         "error_bars": error_bars(), "region_bars": region_bars(),
         "chart_json": json.dumps(data, separators=(",", ":")),
         "old_high": f"£{round(data['oldHigh'], -4):,}",
