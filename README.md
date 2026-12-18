@@ -4,6 +4,8 @@
 
 **[Read the plain-English explanation, with an interactive chart](https://afolabijohn.github.io/loan-checker.html)**
 
+**[Try the live app](https://loan-tape-checker.streamlit.app)** with a synthetic demo tape: no install needed.
+
 A *loan tape* is a spreadsheet listing every loan in a portfolio. Advisers and investors use it to decide what the portfolio is worth, so a missing zero or a duplicated loan can cost real money. This tool checks a tape against 17 rules, explains every problem in plain English and writes an Excel report.
 
 It is a rebuild of my MSc dissertation, an automated data quality system for a restructuring and advisory firm. I kept the original approach as a baseline ("v1") and measured the new one ("v2") against it.
